@@ -1,0 +1,163 @@
+---
+globs: convex/*.ts
+description: Convex backend development patterns and conventions
+---
+
+# Convex Backend Patterns
+
+Guidelines for working with Convex serverless functions, database operations, and API patterns.
+
+## File Organization
+
+- **One table per file** when possible (e.g., `projects.ts` for project operations)
+- **Group related operations** in the same file
+- **Use descriptive names** for functions (`createProject` not `create`)
+- **Export functions directly** from modules
+
+## Function Types
+
+### Queries (Read Operations)
+
+```typescript
+export const list = query({
+  args: { includeArchived: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+    // Query logic here
+  },
+});
+```
+
+### Mutations (Write Operations)
+
+```typescript
+export const create = mutation({
+  args: { title: v.string(), description: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+    // Mutation logic here
+  },
+});
+```
+
+### Actions (External API Calls)
+
+```typescript
+export const processVideo = action({
+  args: { videoId: v.id("videos") },
+  handler: async (ctx, args) => {
+    // External API calls, AI processing, etc.
+  },
+});
+```
+
+## Authentication Patterns
+
+**Always check authentication** in mutations and protected queries:
+
+```typescript
+const identity = await ctx.auth.getUserIdentity();
+if (!identity) throw new Error("Unauthorized");
+const userId = identity.subject;
+```
+
+**For queries that should return empty for unauthenticated users:**
+
+```typescript
+const identity = await ctx.auth.getUserIdentity();
+if (!identity) return [];
+```
+
+**User ownership validation:**
+
+```typescript
+const resource = await ctx.db.get(args.id);
+if (!resource || resource.userId !== userId) {
+  throw new Error("Resource not found or unauthorized");
+}
+```
+
+## Database Patterns
+
+### Query Patterns
+
+- **Use indexes** for efficient queries (defined in [schema.ts](mdc:convex/schema.ts))
+- **Order by date** for time-based data: `.order("desc")`
+- **Filter archived items** with `by_user_archived` index when applicable
+
+### Relationships
+
+- **Store foreign keys** as `v.id("tableName")`
+- **Use optional relationships** with `v.optional(v.id("tableName"))`
+- **Join data in queries** when needed, not in schema
+
+### Timestamps
+
+- **Always include** `createdAt: Date.now()` for new records
+- **Update** `updatedAt: Date.now()` in mutations
+- **Use numbers** for timestamps (Date.now() returns number)
+
+## Data Validation
+
+Use Convex validators (`v.*`) for all function arguments:
+
+```typescript
+args: {
+  title: v.string(),
+  description: v.optional(v.string()),
+  metadata: v.object({
+    width: v.number(),
+    height: v.number(),
+  }),
+  tags: v.array(v.string()),
+}
+```
+
+## Error Handling
+
+- **Throw descriptive errors** for client-side handling
+- **Check resource existence** before operations
+- **Validate ownership** for user-specific resources
+- **Handle edge cases** explicitly
+
+## Canvas Data Patterns
+
+For React Flow canvas state management:
+
+```typescript
+canvasState: v.object({
+  nodes: v.array(v.any()),
+  edges: v.array(v.any()),
+  viewport: v.optional(
+    v.object({
+      x: v.number(),
+      y: v.number(),
+      zoom: v.number(),
+    })
+  ),
+});
+```
+
+## File Storage
+
+- **Use Convex storage** for file uploads: `v.id("_storage")`
+- **Store both** storage ID and optional external URLs
+- **Include metadata** like file size, type, dimensions
+
+## Performance Tips
+
+- **Batch related operations** in single mutations when possible
+- **Use specific indexes** rather than scanning entire tables
+- **Limit query results** when appropriate
+- **Cache expensive computations** in the database when possible
+
+## Testing Patterns
+
+- **Test authentication** edge cases
+- **Verify data integrity** after mutations
+- **Test error conditions** and edge cases
+- **Use realistic test data** that matches production patterns
+
+See example patterns in [projects.ts](mdc:convex/projects.ts), [videos.ts](mdc:convex/videos.ts), and other Convex files.

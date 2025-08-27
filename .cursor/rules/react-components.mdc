@@ -1,0 +1,303 @@
+---
+globs: app/components/*.tsx,app/routes/*.tsx,app/hooks/*.ts
+description: React component patterns and frontend development conventions
+---
+
+# React Component Conventions
+
+Best practices for React components, hooks, and frontend architecture in this React Router v7 application.
+
+## Component Structure
+
+### File Organization
+
+- **One component per file** with PascalCase naming
+- **Co-locate related components** in feature directories
+- **Export components** using named exports for better tree-shaking
+- **Use barrel exports** (`index.ts`) for cleaner imports
+
+### Component Types
+
+**Route Components** (in `app/routes/`):
+
+```typescript
+import type { Route } from "./+types/route-name";
+
+export async function loader(args: Route.LoaderArgs) {
+  // Server-side data loading
+}
+
+export default function RouteName() {
+  const data = useLoaderData<typeof loader>();
+  return <div>{/* component JSX */}</div>;
+}
+```
+
+**UI Components** (in `app/components/ui/`):
+
+```typescript
+import * as React from "react";
+import { cn } from "~/lib/utils";
+
+interface ComponentProps extends React.ComponentProps<"div"> {
+  variant?: "default" | "outline";
+}
+
+const Component = React.forwardRef<HTMLDivElement, ComponentProps>(
+  ({ className, variant = "default", ...props }, ref) => {
+    return (
+      <div
+        ref={ref}
+        className={cn("base-styles", variantStyles[variant], className)}
+        {...props}
+      />
+    );
+  }
+);
+Component.displayName = "Component";
+
+export { Component };
+```
+
+**Feature Components** (in `app/components/feature/`):
+
+```typescript
+import { useQuery } from "convex/react";
+import { api } from "~/convex/_generated/api";
+
+interface FeatureComponentProps {
+  projectId: string;
+  className?: string;
+}
+
+export function FeatureComponent({
+  projectId,
+  className,
+}: FeatureComponentProps) {
+  const data = useQuery(api.projects.get, { id: projectId });
+
+  if (!data) return <Skeleton />;
+
+  return (
+    <div className={cn("feature-styles", className)}>
+      {/* component logic */}
+    </div>
+  );
+}
+```
+
+## Data Fetching Patterns
+
+### Server-Side (Loaders)
+
+- **Use loaders** for initial page data and authentication checks
+- **Throw redirects** for unauthorized access
+- **Return typed data** with proper error handling
+
+### Client-Side (Convex Hooks)
+
+- **useQuery** for reading data: `useQuery(api.table.operation, args)`
+- **useMutation** for write operations: `useMutation(api.table.operation)`
+- **Handle loading states** explicitly
+- **Show skeletons** while data loads
+
+## State Management
+
+### Local State
+
+```typescript
+const [isOpen, setIsOpen] = useState(false);
+const [formData, setFormData] = useState(initialState);
+```
+
+### Derived State
+
+```typescript
+const isValid = useMemo(
+  () => formData.title.length > 0 && formData.description.length > 0,
+  [formData]
+);
+```
+
+### Side Effects
+
+```typescript
+useEffect(() => {
+  // Effect logic
+  return () => {
+    // Cleanup
+  };
+}, [dependencies]);
+```
+
+## Event Handling
+
+**Use TypeScript event types:**
+
+```typescript
+const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  // Handle form submission
+};
+
+const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  // Handle click
+};
+```
+
+## Error Boundaries
+
+Wrap components that might error:
+
+```typescript
+import { ErrorBoundary } from "~/components/ErrorBoundary";
+
+<ErrorBoundary fallback={<ErrorFallback />}>
+  <ComponentThatMightError />
+</ErrorBoundary>;
+```
+
+## Performance Patterns
+
+### React.memo for Pure Components
+
+```typescript
+const ExpensiveComponent = React.memo(({ data }: Props) => {
+  return <div>{/* render logic */}</div>;
+});
+```
+
+### useCallback for Event Handlers
+
+```typescript
+const handleClick = useCallback(
+  (id: string) => {
+    // Handler logic
+  },
+  [dependencies]
+);
+```
+
+### useMemo for Expensive Calculations
+
+```typescript
+const expensiveValue = useMemo(() => {
+  return heavyCalculation(data);
+}, [data]);
+```
+
+## Custom Hooks
+
+Create reusable logic in `app/hooks/`:
+
+```typescript
+export function useLocalStorage<T>(key: string, initialValue: T) {
+  const [storedValue, setStoredValue] = useState<T>(() => {
+    try {
+      const item = window.localStorage.getItem(key);
+      return item ? JSON.parse(item) : initialValue;
+    } catch (error) {
+      return initialValue;
+    }
+  });
+
+  const setValue = (value: T | ((val: T) => T)) => {
+    try {
+      const valueToStore =
+        value instanceof Function ? value(storedValue) : value;
+      setStoredValue(valueToStore);
+      window.localStorage.setItem(key, JSON.stringify(valueToStore));
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  return [storedValue, setValue] as const;
+}
+```
+
+## Accessibility
+
+- **Use semantic HTML** elements
+- **Include ARIA attributes** when needed
+- **Handle keyboard navigation** for interactive elements
+- **Test with screen readers**
+
+## Loading States
+
+**For Convex queries:**
+
+```typescript
+const data = useQuery(api.projects.list);
+
+if (data === undefined) {
+  return <ProjectListSkeleton />;
+}
+
+if (data.length === 0) {
+  return <EmptyState />;
+}
+
+return <ProjectList projects={data} />;
+```
+
+## Form Handling
+
+Use React Hook Form with Zod validation:
+
+```typescript
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+const schema = z.object({
+  title: z.string().min(1, "Title is required"),
+  description: z.string().optional(),
+});
+
+type FormData = z.infer<typeof schema>;
+
+export function ProjectForm() {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+  });
+
+  const onSubmit = (data: FormData) => {
+    // Handle form submission
+  };
+
+  return <form onSubmit={handleSubmit(onSubmit)}>{/* form fields */}</form>;
+}
+```
+
+## Component Composition
+
+**Use children prop** for flexible layouts:
+
+```typescript
+interface CardProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function Card({ children, className }: CardProps) {
+  return <div className={cn("card-styles", className)}>{children}</div>;
+}
+```
+
+**Use compound components** for related UI elements:
+
+```typescript
+export const Modal = {
+  Root: ModalRoot,
+  Header: ModalHeader,
+  Content: ModalContent,
+  Footer: ModalFooter,
+};
+```
+
+See examples in [button.tsx](mdc:app/components/ui/button.tsx), [layout.tsx](mdc:app/routes/dashboard/layout.tsx), and other component files.

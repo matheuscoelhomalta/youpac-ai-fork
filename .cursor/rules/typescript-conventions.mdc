@@ -1,0 +1,337 @@
+---
+globs: *.ts,*.tsx
+description: TypeScript coding standards and type safety guidelines
+---
+
+# TypeScript Conventions
+
+Guidelines for TypeScript usage, type definitions, and type safety practices in this codebase.
+
+## Type Configuration
+
+This project uses **strict TypeScript** with the following key settings from [tsconfig.json](mdc:tsconfig.json):
+
+- `strict: true` - Enable all strict type checking
+- `noEmit: true` - Type checking only (Vite handles compilation)
+- `skipLibCheck: true` - Skip type checking of declaration files
+- `module: "ES2022"` - Use modern ES modules
+
+## Import/Export Patterns
+
+**Use ES modules syntax:**
+
+```typescript
+// Named imports
+import { useState, useEffect } from "react";
+import { api } from "~/convex/_generated/api";
+
+// Default imports
+import Button from "~/components/ui/button";
+
+// Type-only imports
+import type { Id } from "~/convex/_generated/dataModel";
+import type { Route } from "./+types/route-name";
+```
+
+**Use path aliases** (configured in tsconfig.json):
+
+```typescript
+// ✅ Good - use aliases
+import { cn } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
+
+// ❌ Avoid - relative imports
+import { cn } from "../../lib/utils";
+```
+
+## Type Definitions
+
+### Interface vs Type
+
+**Use interfaces** for object shapes and extensible contracts:
+
+```typescript
+interface User {
+  id: string;
+  name: string;
+  email?: string;
+}
+
+interface ExtendedUser extends User {
+  avatar: string;
+}
+```
+
+**Use type aliases** for unions, intersections, and computed types:
+
+```typescript
+type Status = "idle" | "loading" | "success" | "error";
+type UserWithStatus = User & { status: Status };
+type UserKeys = keyof User;
+```
+
+### Component Props
+
+**Use React built-in types:**
+
+```typescript
+interface ButtonProps extends React.ComponentProps<"button"> {
+  variant?: "default" | "outline" | "ghost";
+  size?: "sm" | "default" | "lg";
+}
+
+// For components that accept children
+interface CardProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+// For ref forwarding
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = "default", ...props }, ref) => {
+    // Component implementation
+  }
+);
+```
+
+### Event Handlers
+
+```typescript
+// Form events
+const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+};
+
+// Click events
+const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  e.stopPropagation();
+};
+
+// Input events
+const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  setValue(e.target.value);
+};
+```
+
+## Convex Types
+
+**Use generated types** from Convex:
+
+```typescript
+import { api } from "~/convex/_generated/api";
+import type { Id, Doc } from "~/convex/_generated/dataModel";
+
+// Database document types
+type Project = Doc<"projects">;
+type Video = Doc<"videos">;
+
+// ID types
+type ProjectId = Id<"projects">;
+type VideoId = Id<"videos">;
+
+// Query/mutation argument types
+type CreateProjectArgs = {
+  title: string;
+  description?: string;
+};
+```
+
+## Utility Types
+
+**Use TypeScript utility types:**
+
+```typescript
+// Make all properties optional
+type PartialUser = Partial<User>;
+
+// Pick specific properties
+type UserContact = Pick<User, "name" | "email">;
+
+// Omit specific properties
+type CreateUser = Omit<User, "id">;
+
+// Extract type from function return
+type LoaderData = Awaited<ReturnType<typeof loader>>;
+```
+
+## Type Guards
+
+**Create type guards** for runtime type checking:
+
+```typescript
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isUser(obj: unknown): obj is User {
+  return (
+    typeof obj === "object" && obj !== null && "id" in obj && "name" in obj
+  );
+}
+
+// Usage
+if (isUser(data)) {
+  // data is now typed as User
+  console.log(data.name);
+}
+```
+
+## Error Handling
+
+**Type error objects:**
+
+```typescript
+class AppError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public statusCode: number = 500
+  ) {
+    super(message);
+    this.name = "AppError";
+  }
+}
+
+// Usage in async functions
+async function fetchUser(id: string): Promise<User> {
+  try {
+    const user = await api.users.get({ id });
+    return user;
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new AppError(error.message, "FETCH_USER_ERROR", 400);
+    }
+    throw new AppError("Unknown error", "UNKNOWN_ERROR");
+  }
+}
+```
+
+## Generic Types
+
+**Use generics** for reusable type patterns:
+
+```typescript
+interface ApiResponse<T> {
+  data: T;
+  success: boolean;
+  message?: string;
+}
+
+interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+// Usage
+type UserResponse = ApiResponse<User>;
+type UserListResponse = PaginatedResponse<User>;
+```
+
+## Enum vs Union Types
+
+**Prefer union types** over enums for better tree-shaking:
+
+```typescript
+// ✅ Preferred - union types
+type Theme = "light" | "dark" | "system";
+type Size = "sm" | "md" | "lg" | "xl";
+
+// ❌ Avoid - enums (unless you need reverse mapping)
+enum Theme {
+  Light = "light",
+  Dark = "dark",
+  System = "system",
+}
+```
+
+## Type Assertions
+
+**Use type assertions sparingly** and prefer type guards:
+
+```typescript
+// ✅ Better - type guard
+if (isUser(data)) {
+  return data.name;
+}
+
+// ❌ Avoid - type assertion
+const user = data as User;
+return user.name;
+
+// ✅ OK - when you know the type from context
+const inputElement = document.getElementById("input") as HTMLInputElement;
+```
+
+## React Router Types
+
+**Use generated route types:**
+
+```typescript
+import type { Route } from "./+types/route-name";
+
+export async function loader(args: Route.LoaderArgs) {
+  // Loader implementation
+}
+
+export default function RouteName({ loaderData }: Route.ComponentProps) {
+  // Component implementation
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // Error boundary implementation
+}
+```
+
+## Strict Null Checks
+
+**Handle nullable values explicitly:**
+
+```typescript
+// ✅ Good - handle undefined
+const user = await api.users.get({ id });
+if (!user) {
+  throw new Error("User not found");
+}
+return user.name; // user is guaranteed to exist
+
+// ✅ Good - optional chaining
+const userName = user?.name ?? "Unknown";
+
+// ✅ Good - nullish coalescing
+const displayName = user.displayName || user.name || "Anonymous";
+```
+
+## Documentation
+
+**Use JSDoc** for complex functions and types:
+
+```typescript
+/**
+ * Processes video file and extracts metadata
+ * @param file - The video file to process
+ * @param options - Processing options
+ * @returns Promise resolving to video metadata
+ * @throws {AppError} When video processing fails
+ */
+async function processVideo(
+  file: File,
+  options: ProcessingOptions
+): Promise<VideoMetadata> {
+  // Implementation
+}
+```
+
+## Best Practices
+
+1. **Always enable strict mode** in TypeScript configuration
+2. **Use meaningful names** for types and interfaces
+3. **Prefer composition over inheritance** for types
+4. **Keep types close to usage** when possible
+5. **Use const assertions** for readonly data: `as const`
+6. **Avoid `any` type** - use `unknown` instead when needed
+7. **Use discriminated unions** for complex state management
+8. **Leverage type inference** - don't over-annotate
+9. **Use branded types** for domain-specific strings/numbers
+10. **Type your environment variables** and configuration

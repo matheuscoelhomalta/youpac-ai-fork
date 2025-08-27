@@ -1,0 +1,311 @@
+---
+globs: app/components/ui/*.tsx,app/app.css
+description: UI components and styling conventions using Tailwind CSS and shadcn/ui
+---
+
+# UI and Styling Conventions
+
+Guidelines for styling, UI components, and design system patterns using Tailwind CSS v4 and shadcn/ui.
+
+## Design System Configuration
+
+**shadcn/ui Configuration** ([components.json](mdc:components.json)):
+
+- **Style**: "new-york" variant
+- **Base Color**: "neutral"
+- **CSS Variables**: Enabled for theming
+- **Icon Library**: Lucide React
+- **TypeScript**: Enabled
+
+## Utility Function
+
+**Always use the `cn` utility** for conditional classes:
+
+```typescript
+import { cn } from "~/lib/utils";
+
+// ✅ Good - merge classes properly
+<div className={cn("base-class", condition && "conditional-class", className)} />
+
+// ❌ Avoid - manual string concatenation
+<div className={`base-class ${condition ? "conditional-class" : ""} ${className}`} />
+```
+
+## Component Variants
+
+**Use class-variance-authority (cva)** for component variants:
+
+```typescript
+import { cva, type VariantProps } from "class-variance-authority";
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default:
+          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-white shadow-xs hover:bg-destructive/90",
+        outline:
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
+        secondary:
+          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+);
+
+interface ButtonProps
+  extends React.ComponentProps<"button">,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+}
+```
+
+## Styling Patterns
+
+### Layout Classes
+
+```typescript
+// Container patterns
+"container mx-auto px-4"; // Responsive container
+"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"; // Custom container with breakpoints
+
+// Flexbox patterns
+"flex items-center justify-between"; // Horizontal layout
+"flex flex-col space-y-4"; // Vertical stack
+"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"; // Responsive grid
+
+// Positioning
+"absolute inset-0"; // Fill parent
+"fixed top-4 right-4"; // Fixed positioning
+"sticky top-0 z-50"; // Sticky header
+```
+
+### Spacing and Sizing
+
+```typescript
+// Consistent spacing scale (4px base)
+"p-4"; // 16px padding
+"px-6 py-3"; // Horizontal 24px, vertical 12px
+"space-y-6"; // 24px vertical space between children
+"gap-4"; // 16px gap in flex/grid
+
+// Responsive sizing
+"w-full md:w-1/2 lg:w-1/3"; // Responsive widths
+"h-64 sm:h-80 lg:h-96"; // Responsive heights
+"text-sm md:text-base lg:text-lg"; // Responsive typography
+```
+
+### Color and Theming
+
+```typescript
+// Use CSS variables for consistency
+"bg-background text-foreground"; // Base colors
+"bg-primary text-primary-foreground"; // Primary colors
+"bg-secondary text-secondary-foreground"; // Secondary colors
+"bg-muted text-muted-foreground"; // Muted colors
+"bg-accent text-accent-foreground"; // Accent colors
+
+// State colors
+"bg-destructive text-destructive-foreground"; // Error/danger
+"border-border"; // Border color
+"ring-ring"; // Focus ring
+```
+
+## Component Composition Patterns
+
+### Compound Components
+
+```typescript
+// Modal example
+const Modal = {
+  Root: ModalRoot,
+  Trigger: ModalTrigger,
+  Content: ModalContent,
+  Header: ModalHeader,
+  Body: ModalBody,
+  Footer: ModalFooter,
+};
+
+// Usage
+<Modal.Root>
+  <Modal.Trigger asChild>
+    <Button>Open Modal</Button>
+  </Modal.Trigger>
+  <Modal.Content>
+    <Modal.Header>
+      <h2>Modal Title</h2>
+    </Modal.Header>
+    <Modal.Body>Content goes here</Modal.Body>
+    <Modal.Footer>
+      <Button variant="outline">Cancel</Button>
+      <Button>Confirm</Button>
+    </Modal.Footer>
+  </Modal.Content>
+</Modal.Root>;
+```
+
+### Slot Pattern
+
+```typescript
+import { Slot } from "@radix-ui/react-slot";
+
+interface ButtonProps {
+  asChild?: boolean;
+  children: React.ReactNode;
+}
+
+const Button = ({ asChild = false, children, ...props }: ButtonProps) => {
+  const Comp = asChild ? Slot : "button";
+  return <Comp {...props}>{children}</Comp>;
+};
+
+// Usage - renders as anchor tag but with button styles
+<Button asChild>
+  <a href="/dashboard">Go to Dashboard</a>
+</Button>;
+```
+
+## Responsive Design
+
+**Mobile-first approach** with Tailwind breakpoints:
+
+```typescript
+// Breakpoints: sm (640px), md (768px), lg (1024px), xl (1280px), 2xl (1536px)
+"text-sm sm:text-base md:text-lg lg:text-xl"; // Progressive text sizing
+"grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"; // Progressive grid columns
+"hidden md:block"; // Hide on mobile, show on desktop
+"md:hidden"; // Show on mobile, hide on desktop
+```
+
+## Animation and Transitions
+
+**Use Tailwind animation classes:**
+
+```typescript
+// Basic transitions
+"transition-all duration-200 ease-in-out"; // Smooth transitions
+"hover:scale-105 transition-transform"; // Hover effects
+"animate-pulse"; // Loading states
+"animate-spin"; // Loading spinners
+
+// Enter/exit animations (with Framer Motion)
+"animate-in slide-in-from-bottom-2"; // Enter animation
+"animate-out slide-out-to-top-2"; // Exit animation
+"fade-in-0 duration-200"; // Fade animations
+```
+
+## Focus and Accessibility
+
+**Always include focus styles:**
+
+```typescript
+// Focus states
+"focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2";
+"focus-visible:ring-2 focus-visible:ring-ring";
+
+// Accessibility
+"sr-only"; // Screen reader only
+"aria-expanded aria-controls"; // ARIA attributes
+```
+
+## Dark Mode Support
+
+**Use CSS variables** that automatically work with dark mode:
+
+```typescript
+// Colors automatically adapt to theme
+"bg-background text-foreground";
+"border-border";
+"bg-card text-card-foreground";
+
+// Explicit dark mode variants (only when needed)
+"bg-white dark:bg-gray-900";
+"text-gray-900 dark:text-gray-100";
+```
+
+## Form Styling
+
+**Consistent form element styling:**
+
+```typescript
+// Input fields
+"flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-foreground file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+// Labels
+"text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70";
+
+// Error states
+"destructive"; // Error variant
+"text-destructive"; // Error text color
+```
+
+## Icon Usage
+
+**Use Lucide React consistently:**
+
+```typescript
+import { ChevronDown, User, Settings } from "lucide-react";
+
+// Standard icon sizing
+<User className="size-4" />        // 16px icons
+<Settings className="size-5" />    // 20px icons
+<ChevronDown className="size-6" /> // 24px icons
+
+// Icon with text
+<div className="flex items-center gap-2">
+  <User className="size-4" />
+  <span>User Profile</span>
+</div>
+```
+
+## Loading States
+
+**Consistent skeleton and loading patterns:**
+
+```typescript
+// Skeleton loading
+"animate-pulse bg-muted rounded"
+
+// Loading spinners
+<Loader2 className="size-4 animate-spin" />
+
+// Loading buttons
+<Button disabled={isLoading}>
+  {isLoading && <Loader2 className="size-4 animate-spin" />}
+  {isLoading ? "Loading..." : "Submit"}
+</Button>
+```
+
+## Best Practices
+
+1. **Use semantic HTML** elements as base components
+2. **Leverage CSS custom properties** for theming
+3. **Follow mobile-first** responsive design
+4. **Maintain consistent spacing** using Tailwind's scale
+5. **Use CSS variables** instead of hardcoded colors
+6. **Test with different themes** (light/dark/system)
+7. **Include proper focus states** for accessibility
+8. **Use loading states** for better UX
+9. **Optimize for performance** - avoid unnecessary re-renders
+10. **Document custom variants** and complex components
+
+## File References
+
+- See [button.tsx](mdc:app/components/ui/button.tsx) for component variant patterns
+- Check [app.css](mdc:app/app.css) for global styles and CSS variables
+- Reference [components.json](mdc:components.json) for shadcn/ui configuration

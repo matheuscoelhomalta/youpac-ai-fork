@@ -1,0 +1,285 @@
+---
+alwaysApply: true
+description: Development workflow, tools, and best practices for the YouPac AI project
+---
+
+# Development Workflow & Best Practices
+
+Guidelines for development workflow, tooling, and project maintenance.
+
+## Development Environment
+
+### Required Tools
+
+- **Node.js** (v18+) for package management
+- **Convex CLI** for backend development and deployment
+- **React Router CLI** for frontend development
+- **TypeScript** for type checking
+- **Vite** for build tooling
+
+### Environment Setup
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Type checking
+npm run typecheck
+
+# Deploy Convex functions
+npx convex dev
+```
+
+## Git Workflow
+
+### Branch Naming
+
+- `feature/description` - New features
+- `fix/description` - Bug fixes
+- `chore/description` - Maintenance tasks
+- `docs/description` - Documentation updates
+
+### Commit Messages
+
+Follow conventional commits format:
+
+```
+feat: add video transcription feature
+fix: resolve canvas positioning bug
+chore: update dependencies
+docs: add API documentation
+```
+
+## Code Quality
+
+### Linting and Formatting
+
+- **ESLint** - Code quality and consistency
+- **Prettier** - Code formatting (if configured)
+- **TypeScript** - Type checking and safety
+
+### Pre-commit Checks
+
+1. **Type checking** - `npm run typecheck`
+2. **Linting** - Check for ESLint errors
+3. **Build verification** - Ensure code compiles
+
+## Testing Strategy
+
+### Test Patterns
+
+- **Unit tests** for utility functions
+- **Integration tests** for Convex functions
+- **Component testing** for UI components
+- **End-to-end tests** for critical user flows
+
+### Test Files
+
+- Place tests near the code they test
+- Use `.test.ts` or `.test.tsx` extensions
+- Mock external dependencies (Convex, APIs)
+
+## Performance Guidelines
+
+### Frontend Performance
+
+- **Lazy load** components with `React.lazy()`
+- **Memoize** expensive calculations with `useMemo`
+- **Optimize images** with proper formats and sizes
+- **Code splitting** at route level
+- **Minimize bundle size** with tree shaking
+
+### Backend Performance
+
+- **Use indexes** for all Convex queries
+- **Batch operations** when possible
+- **Limit query results** to prevent large responses
+- **Cache expensive computations** in the database
+
+## Security Practices
+
+### Authentication
+
+- **Always verify** user identity in Convex functions
+- **Check ownership** before allowing resource access
+- **Use Clerk tokens** for authentication state
+- **Validate all inputs** on both client and server
+
+### Data Protection
+
+- **Sanitize user inputs** to prevent XSS
+- **Validate file uploads** for type and size
+- **Use HTTPS** for all external requests
+- **Store sensitive data** securely in environment variables
+
+## Error Handling
+
+### Client-Side Errors
+
+```typescript
+// Use error boundaries for component errors
+<ErrorBoundary fallback={<ErrorFallback />}>
+  <ComponentThatMightError />
+</ErrorBoundary>;
+
+// Handle async errors gracefully
+try {
+  const result = await riskyOperation();
+  return result;
+} catch (error) {
+  console.error("Operation failed:", error);
+  // Show user-friendly error message
+  setError("Something went wrong. Please try again.");
+}
+```
+
+### Server-Side Errors
+
+```typescript
+// Throw descriptive errors in Convex functions
+if (!resource) {
+  throw new Error("Resource not found");
+}
+
+if (resource.userId !== userId) {
+  throw new Error("Unauthorized access");
+}
+```
+
+## Deployment
+
+### Environment Variables
+
+- **VITE_CONVEX_URL** - Convex deployment URL
+- **VITE_CLERK_PUBLISHABLE_KEY** - Clerk authentication
+- **CONVEX_DEPLOY_KEY** - Convex deployment key (server-only)
+
+### Build Process
+
+1. **Type checking** - Verify no TypeScript errors
+2. **Build frontend** - `npm run build`
+3. **Deploy Convex** - `npx convex deploy`
+4. **Deploy frontend** - Platform-specific (Vercel, Netlify, etc.)
+
+## Monitoring and Debugging
+
+### Development Tools
+
+- **React Developer Tools** for component debugging
+- **Convex Dashboard** for backend monitoring
+- **Clerk Dashboard** for user management
+- **Browser DevTools** for performance profiling
+
+### Logging
+
+```typescript
+// Use structured logging
+console.log("User action:", { userId, action: "create_project", projectId });
+
+// Log errors with context
+console.error("Failed to process video:", { videoId, error: error.message });
+```
+
+## Code Review Guidelines
+
+### What to Review
+
+- **Type safety** - Proper TypeScript usage
+- **Error handling** - Graceful failure modes
+- **Performance** - Efficient algorithms and queries
+- **Security** - Proper authentication and validation
+- **Accessibility** - ARIA attributes and semantic HTML
+- **User experience** - Loading states and error messages
+
+### Review Checklist
+
+- [ ] Code follows project conventions
+- [ ] Types are properly defined
+- [ ] Error cases are handled
+- [ ] Performance considerations addressed
+- [ ] Security best practices followed
+- [ ] Tests are included (when applicable)
+- [ ] Documentation is updated
+
+## Documentation
+
+### Code Documentation
+
+- **JSDoc comments** for complex functions
+- **README updates** for new features
+- **API documentation** for Convex functions
+- **Component documentation** for complex UI components
+
+### Architecture Decisions
+
+- Document significant architectural changes
+- Explain trade-offs and alternatives considered
+- Update project structure documentation
+
+## Common Patterns
+
+### Data Fetching
+
+```typescript
+// Always handle loading and error states
+const data = useQuery(api.projects.list);
+
+if (data === undefined) {
+  return <LoadingSkeleton />;
+}
+
+if (data.length === 0) {
+  return <EmptyState />;
+}
+
+return <DataDisplay data={data} />;
+```
+
+### Form Handling
+
+```typescript
+// Use React Hook Form with Zod validation
+const form = useForm<FormData>({
+  resolver: zodResolver(schema),
+  defaultValues: initialValues,
+});
+
+const onSubmit = async (data: FormData) => {
+  try {
+    await mutate(data);
+    toast.success("Success!");
+    form.reset();
+  } catch (error) {
+    toast.error("Something went wrong");
+  }
+};
+```
+
+### File Organization
+
+- Group related components in directories
+- Use barrel exports for cleaner imports
+- Keep utility functions in `lib/` directory
+- Place types close to their usage
+
+## Performance Monitoring
+
+### Metrics to Track
+
+- **Bundle size** - Keep JavaScript bundles small
+- **Load times** - Monitor page load performance
+- **Core Web Vitals** - LCP, FID, CLS scores
+- **Error rates** - Track client and server errors
+- **User engagement** - Feature usage analytics
+
+### Tools
+
+- **Vercel Analytics** (if deployed on Vercel)
+- **Browser DevTools Performance** tab
+- **Lighthouse** for performance audits
+- **Convex Dashboard** for backend metrics
+
+Remember: Always prioritize user experience, code maintainability, and security in all development decisions.
