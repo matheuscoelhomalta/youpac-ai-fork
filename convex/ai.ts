@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { api } from "./_generated/api";
 import { openai } from "@ai-sdk/openai";
 import { generateText } from "ai";
 
 export const generateContent = action({
   args: {
+    ...clientIdArg,
     agentId: v.id("agents"),
     videoData: v.object({
       title: v.optional(v.string()),
@@ -33,16 +35,17 @@ export const generateContent = action({
     ),
   },
   handler: async (ctx, args): Promise<string> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // Get agent details
-    const agent = await ctx.runQuery(api.agents.getById, { id: args.agentId });
+    const agent = await ctx.runQuery(api.agents.getById, { id: args.agentId, clientId: args.clientId } as any);
     if (!agent) throw new Error("Agent not found");
 
     // Update status to generating
     await ctx.runMutation(api.agents.updateDraft, {
       id: args.agentId,
+      clientId: args.clientId,
       draft: agent.draft,
       status: "generating",
     });
@@ -66,6 +69,7 @@ export const generateContent = action({
       // Update agent with generated content
       await ctx.runMutation(api.agents.updateDraft, {
         id: args.agentId,
+        clientId: args.clientId,
         draft: generatedContent,
         status: "ready",
       });
@@ -75,6 +79,7 @@ export const generateContent = action({
       // Update status to error
       await ctx.runMutation(api.agents.updateDraft, {
         id: args.agentId,
+        clientId: args.clientId,
         draft: agent.draft,
         status: "error",
       });
@@ -85,6 +90,7 @@ export const generateContent = action({
 
 export const refineContent = action({
   args: {
+    ...clientIdArg,
     agentId: v.id("agents"),
     userMessage: v.string(),
     currentDraft: v.string(),
@@ -114,15 +120,16 @@ export const refineContent = action({
     ),
   },
   handler: async (ctx, args): Promise<string> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
-    const agent = await ctx.runQuery(api.agents.getById, { id: args.agentId });
+    const agent = await ctx.runQuery(api.agents.getById, { id: args.agentId, clientId: args.clientId } as any);
     if (!agent) throw new Error("Agent not found");
 
     // Add user message to chat history
     await ctx.runMutation(api.agents.addChatMessage, {
       id: args.agentId,
+      clientId: args.clientId,
       role: "user",
       message: args.userMessage,
     });
@@ -182,16 +189,18 @@ export const refineContent = action({
       // Update agent with refined content
       await ctx.runMutation(api.agents.updateDraft, {
         id: args.agentId,
+        clientId: args.clientId,
         draft: refinedContent,
         status: "ready",
       });
 
       // Add AI response to chat history
-      await ctx.runMutation(api.agents.addChatMessage, {
-        id: args.agentId,
-        role: "ai",
-        message: refinedContent,
-      });
+    await ctx.runMutation(api.agents.addChatMessage, {
+      id: args.agentId,
+      clientId: args.clientId,
+      role: "ai",
+      message: refinedContent,
+    });
 
       return refinedContent;
     } catch (error) {

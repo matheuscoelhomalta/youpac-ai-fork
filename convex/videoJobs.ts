@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { action, internalAction, mutation, internalMutation } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { internal, api } from "./_generated/api";
 
 
@@ -11,10 +12,14 @@ export const scheduleTranscription = mutation({
     fileType: v.optional(v.string()),
     fileSize: v.optional(v.number()), // File size in bytes
     fileName: v.optional(v.string()), // File name for R2 upload
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
+    
+    const video = await ctx.db.get(args.videoId);
+    if (!video || video.userId !== userId) throw new Error("Video not found or unauthorized");
     
     console.log("Scheduling transcription for video:", args.videoId);
     

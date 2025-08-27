@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { api } from "./_generated/api";
 import { openai } from "@ai-sdk/openai";
 import { generateText } from "ai";
 
 export const refineContent = action({
   args: {
+    ...clientIdArg,
     agentId: v.id("agents"),
     userMessage: v.string(),
     currentDraft: v.string(),
@@ -50,8 +52,8 @@ export const refineContent = action({
     ),
   },
   handler: async (ctx, args): Promise<{ response: string; updatedDraft: string }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     try {
       // Build the system prompt based on agent type
@@ -118,12 +120,14 @@ export const refineContent = action({
       // Save the chat messages to the agent
       await ctx.runMutation(api.agents.addChatMessage, {
         id: args.agentId,
+        clientId: args.clientId,
         role: "user",
         message: args.userMessage,
       });
       
       await ctx.runMutation(api.agents.addChatMessage, {
         id: args.agentId,
+        clientId: args.clientId,
         role: "ai",
         message: response,
       });
@@ -132,6 +136,7 @@ export const refineContent = action({
       if (updatedDraft !== args.currentDraft) {
         await ctx.runMutation(api.agents.updateDraft, {
           id: args.agentId,
+          clientId: args.clientId,
           draft: updatedDraft,
           status: "ready",
         });

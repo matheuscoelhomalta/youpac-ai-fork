@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { api } from "./_generated/api";
 import { openai } from "@ai-sdk/openai";
 import { generateText } from "ai";
@@ -7,6 +8,7 @@ import { generateText } from "ai";
 // Simplified AI generation for hackathon - no database dependencies
 export const generateContentSimple = action({
   args: {
+    ...clientIdArg,
     agentType: v.union(
       v.literal("title"),
       v.literal("description"),
@@ -53,8 +55,8 @@ export const generateContentSimple = action({
     ),
   },
   handler: async (ctx, args): Promise<{ content: string; prompt: string }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     try {
       // If we have a videoId, fetch the latest video data with transcription
@@ -62,6 +64,7 @@ export const generateContentSimple = action({
       if (args.videoId) {
         const freshVideoData = await ctx.runQuery(api.videos.getWithTranscription, {
           videoId: args.videoId,
+          clientId: args.clientId,
         });
         if (freshVideoData && freshVideoData.transcription) {
           videoData = {

@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 
 export const create = mutation({
   args: {
     projectId: v.id("projects"),
+    ...clientIdArg,
     videoId: v.optional(v.id("videos")),
     fileName: v.string(),
     format: v.string(),
@@ -24,9 +26,8 @@ export const create = mutation({
   handler: async (ctx, args) => {
     console.log("[Convex] transcriptions.create called with args:", args);
     
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
     
     console.log("[Convex] User ID:", userId);
 
@@ -54,15 +55,15 @@ export const create = mutation({
 export const update = mutation({
   args: {
     id: v.id("transcriptions"),
+    ...clientIdArg,
     canvasPosition: v.optional(v.object({
       x: v.number(),
       y: v.number(),
     })),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const transcription = await ctx.db.get(args.id);
     if (!transcription || transcription.userId !== userId) {
@@ -77,11 +78,11 @@ export const update = mutation({
 export const remove = mutation({
   args: {
     id: v.id("transcriptions"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const transcription = await ctx.db.get(args.id);
     if (!transcription || transcription.userId !== userId) {
@@ -95,11 +96,11 @@ export const remove = mutation({
 export const listByProject = query({
   args: {
     projectId: v.id("projects"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const transcriptions = await ctx.db
       .query("transcriptions")
@@ -114,11 +115,11 @@ export const listByProject = query({
 export const get = query({
   args: {
     id: v.id("transcriptions"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const transcription = await ctx.db.get(args.id);
     if (!transcription || transcription.userId !== userId) {
@@ -132,15 +133,15 @@ export const get = query({
 export const updatePosition = mutation({
   args: {
     id: v.id("transcriptions"),
+    ...clientIdArg,
     position: v.object({
       x: v.number(),
       y: v.number(),
     }),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const transcription = await ctx.db.get(args.id);
     if (!transcription || transcription.userId !== userId) {

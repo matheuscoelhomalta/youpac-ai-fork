@@ -8,13 +8,8 @@ import type { Route } from "./+types/layout";
 
 export async function loader(args: Route.LoaderArgs) {
   const { userId } = await getAuth(args);
-
-  // Redirect to sign-in if not authenticated
-  if (!userId) {
-    throw redirect("/sign-in");
-  }
-
-  return { userId };
+  // Allow anonymous users; return userId if signed in, otherwise null
+  return { userId: userId ?? null };
 }
 
 export default function DashboardLayout() {

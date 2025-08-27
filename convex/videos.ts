@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 
 export const create = mutation({
   args: {
     projectId: v.id("projects"),
+    ...clientIdArg,
     title: v.optional(v.string()),
     videoUrl: v.optional(v.string()),
     fileId: v.optional(v.string()),
@@ -14,9 +16,8 @@ export const create = mutation({
     }),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // If we have a storageId, get the URL from Convex storage
     let videoUrl = args.videoUrl;
@@ -47,6 +48,7 @@ export const create = mutation({
 export const update = mutation({
   args: {
     id: v.id("videos"),
+    ...clientIdArg,
     title: v.optional(v.string()),
     transcription: v.optional(v.string()),
     canvasPosition: v.optional(v.object({
@@ -56,9 +58,8 @@ export const update = mutation({
     clearTranscription: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.id);
     if (!video || video.userId !== userId) {
@@ -84,6 +85,7 @@ export const update = mutation({
 export const updateMetadata = mutation({
   args: {
     id: v.id("videos"),
+    ...clientIdArg,
     duration: v.optional(v.number()),
     fileSize: v.optional(v.number()),
     resolution: v.optional(v.object({
@@ -103,9 +105,8 @@ export const updateMetadata = mutation({
     metadata: v.optional(v.any()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.id);
     if (!video || video.userId !== userId) {
@@ -121,11 +122,11 @@ export const updateMetadata = mutation({
 export const get = query({
   args: {
     id: v.id("videos"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.id);
     if (!video || video.userId !== userId) {
@@ -140,11 +141,11 @@ export const get = query({
 export const listByProject = query({
   args: {
     projectId: v.id("projects"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const videos = await ctx.db
       .query("videos")
@@ -160,11 +161,11 @@ export const updateStorageId = mutation({
   args: {
     id: v.id("videos"),
     storageId: v.id("_storage"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.id);
     if (!video || video.userId !== userId) {
@@ -188,11 +189,11 @@ export const updateStorageId = mutation({
 export const remove = mutation({
   args: {
     id: v.id("videos"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.id);
     if (!video || video.userId !== userId) {
@@ -218,11 +219,11 @@ export const remove = mutation({
 export const getWithTranscription = query({
   args: {
     videoId: v.id("videos"),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const video = await ctx.db.get(args.videoId);
     if (!video || video.userId !== userId) {
@@ -237,15 +238,14 @@ export const getWithTranscription = query({
 export const updateVideoTranscription = mutation({
   args: {
     videoId: v.id("videos"),
+    ...clientIdArg,
     transcription: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
-
+    const userId = await getUserId(ctx, args.clientId);
     const video = await ctx.db.get(args.videoId);
-    if (!video || video.userId !== userId) {
+    if (!video) throw new Error("Video not found");
+    if (userId && video.userId !== userId) {
       throw new Error("Video not found or unauthorized");
     }
 
@@ -259,6 +259,7 @@ export const updateVideoTranscription = mutation({
 export const updateTranscriptionStatus = mutation({
   args: {
     id: v.id("videos"),
+    ...clientIdArg,
     status: v.union(
       v.literal("idle"),
       v.literal("processing"),
@@ -269,12 +270,10 @@ export const updateTranscriptionStatus = mutation({
     progress: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
-
+    const userId = await getUserId(ctx, args.clientId);
     const video = await ctx.db.get(args.id);
-    if (!video || video.userId !== userId) {
+    if (!video) throw new Error("Video not found");
+    if (userId && video.userId !== userId) {
       throw new Error("Video not found or unauthorized");
     }
 

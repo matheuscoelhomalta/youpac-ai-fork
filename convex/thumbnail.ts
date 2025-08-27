@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { api } from "./_generated/api";
 import OpenAI, { toFile } from "openai";
 
 export const generateThumbnail = action({
   args: {
+    ...clientIdArg,
     agentType: v.literal("thumbnail"),
     videoId: v.optional(v.id("videos")),
     videoFrames: v.array(
@@ -64,8 +66,8 @@ export const generateThumbnail = action({
       moodBoardCount: args.moodBoardReferences?.length || 0
     });
     
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // Get OpenAI API key from Convex environment
     const apiKey = process.env.OPENAI_API_KEY;
@@ -83,7 +85,8 @@ export const generateThumbnail = action({
         console.log("[Thumbnail] Fetching fresh video data for ID:", args.videoId);
         const freshVideoData = await ctx.runQuery(api.videos.getWithTranscription, {
           videoId: args.videoId,
-        });
+          clientId: args.clientId,
+        } as any);
         console.log("[Thumbnail] Fresh video data fetched:", {
           hasTitle: !!freshVideoData?.title,
           hasTranscription: !!freshVideoData?.transcription,
@@ -494,5 +497,4 @@ export const generateThumbnail = action({
     }
   },
 });
-
 

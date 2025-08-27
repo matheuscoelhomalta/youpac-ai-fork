@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 import { api } from "./_generated/api";
 import OpenAI, { toFile } from "openai";
 
 export const refineThumbnail = action({
   args: {
+    ...clientIdArg,
     agentId: v.id("agents"),
     currentThumbnailUrl: v.string(),
     userMessage: v.string(),
@@ -29,8 +31,8 @@ export const refineThumbnail = action({
     console.log("[Thumbnail Refine] User message:", args.userMessage);
     console.log("[Thumbnail Refine] Current thumbnail URL:", args.currentThumbnailUrl);
     
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
@@ -45,7 +47,8 @@ export const refineThumbnail = action({
       if (args.videoId) {
         const freshVideoData = await ctx.runQuery(api.videos.getWithTranscription, {
           videoId: args.videoId,
-        });
+          clientId: args.clientId,
+        } as any);
         if (freshVideoData) {
           videoData = freshVideoData;
         }

@@ -1,13 +1,16 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 
 // This mutation generates an upload URL for the client to upload files directly
-export const generateUploadUrl = mutation(async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Unauthorized");
-  
-  // This creates a temporary upload URL that the client can POST to
-  return await ctx.storage.generateUploadUrl();
+export const generateUploadUrl = mutation({
+  args: { ...clientIdArg },
+  handler: async (ctx, args) => {
+    // Allow authenticated users or anonymous users with a clientId
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
+    return await ctx.storage.generateUploadUrl();
+  },
 });
 
 // This stores the file reference after upload
@@ -15,10 +18,11 @@ export const createVideoFile = mutation({
   args: {
     storageId: v.id("_storage"),
     title: v.string(),
+    ...clientIdArg,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
     
     const url = await ctx.storage.getUrl(args.storageId);
     

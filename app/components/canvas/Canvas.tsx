@@ -1,4 +1,5 @@
 import { api } from "convex/_generated/api";
+import { useAuth } from "@clerk/react-router";
 import type { Id } from "convex/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Bot, Check, ChevronLeft, ChevronRight, Eye, FileText, GripVertical, Hash, Layers, Map, Palette, Settings2, Share2, Sparkles, Upload, Video, Zap } from "lucide-react";
@@ -31,6 +32,7 @@ import { VideoNode } from "./VideoNode";
 import { VideoPlayerModal } from "./VideoPlayerModal";
 import { TranscriptionNode } from "./TranscriptionNode";
 import { MoodBoardNode } from "./MoodBoardNode";
+import { useClientId } from "~/hooks/useClientId";
 
 const nodeTypes: NodeTypes = {
   video: VideoNode,
@@ -80,6 +82,8 @@ function InnerCanvas({
   useEdgesState: any;
   addEdge: any;
 }) {
+  const clientId = useClientId();
+  const { isSignedIn } = useAuth();
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -145,43 +149,63 @@ function InnerCanvas({
   }, [isSidebarCollapsed]);
   
   // Convex queries
-  const canvasState = useQuery(api.canvas.getState, { projectId });
-  const projectVideos = useQuery(api.videos.listByProject, { projectId });
-  const projectAgents = useQuery(api.agents.getByProject, { projectId });
-  const projectTranscriptions = useQuery(api.transcriptions.listByProject, { projectId });
+  const canvasState = useQuery(
+    api.canvas.getState,
+    clientId ? ({ projectId, clientId } as any) : ("skip" as any)
+  );
+  const projectVideos = useQuery(
+    api.videos.listByProject,
+    clientId ? ({ projectId, clientId } as any) : ("skip" as any)
+  );
+  const projectAgents = useQuery(
+    api.agents.getByProject,
+    clientId ? ({ projectId, clientId } as any) : ("skip" as any)
+  );
+  const projectTranscriptions = useQuery(
+    api.transcriptions.listByProject,
+    clientId ? ({ projectId, clientId } as any) : ("skip" as any)
+  );
   const userProfile = useQuery(api.profiles.get);
   
   // Convex mutations
-  const createVideo = useMutation(api.videos.create);
-  const updateVideoMetadata = useMutation(api.videos.updateMetadata);
-  const updateVideo = useMutation(api.videos.update);
-  const generateUploadUrl = useMutation(api.files.generateUploadUrl);
-  const updateVideoStorageId = useMutation(api.videos.updateStorageId);
-  const createAgent = useMutation(api.agents.create);
-  const updateAgentDraft = useMutation(api.agents.updateDraft);
-  const updateAgentConnections = useMutation(api.agents.updateConnections);
-  const updateAgentPosition = useMutation(api.agents.updatePosition);
-  const saveCanvasState = useMutation(api.canvas.saveState);
-  const scheduleTranscription = useMutation(api.videoJobs.scheduleTranscription);
-  const deleteVideo = useMutation(api.videos.remove);
-  const deleteAgent = useMutation(api.agents.remove);
+  const addClient = (fn: any) => (args?: any) =>
+    fn(args ? { ...args, clientId } : { clientId });
+  const createVideo = addClient(useMutation(api.videos.create));
+  const updateVideoMetadata = addClient(useMutation(api.videos.updateMetadata));
+  const updateVideo = addClient(useMutation(api.videos.update));
+  const generateUploadUrl = addClient(useMutation(api.files.generateUploadUrl));
+  const updateVideoStorageId = addClient(useMutation(api.videos.updateStorageId));
+  const createAgent = addClient(useMutation(api.agents.create));
+  const updateAgentDraft = addClient(useMutation(api.agents.updateDraft));
+  const updateAgentConnections = addClient(useMutation(api.agents.updateConnections));
+  const updateAgentPosition = addClient(useMutation(api.agents.updatePosition));
+  const saveCanvasState = addClient(useMutation(api.canvas.saveState));
+  const scheduleTranscription = addClient(useMutation(api.videoJobs.scheduleTranscription));
+  const deleteVideo = addClient(useMutation(api.videos.remove));
+  const deleteAgent = addClient(useMutation(api.agents.remove));
   const createShareLink = useMutation(api.shares.createShareLink);
-  const getShareLink = useQuery(api.shares.getShareLink, { projectId });
-  const uploadManualTranscription = useMutation(api.transcriptionUpload.uploadManualTranscription);
-  const updateTranscriptionStatus = useMutation(api.videos.updateTranscriptionStatus);
-  const generateTranscriptionUploadUrl = useMutation(api.transcriptionUpload.generateUploadUrl);
-  const videoForTranscription = useQuery(api.videos.get, transcriptionVideoId ? { id: transcriptionVideoId } : "skip");
-  const createTranscription = useMutation(api.transcriptions.create);
-  const updateTranscriptionPosition = useMutation(api.transcriptions.updatePosition);
-  const deleteTranscription = useMutation(api.transcriptions.remove);
+  const getShareLink = useQuery(
+    api.shares.getShareLink,
+    isSignedIn ? ({ projectId } as any) : ("skip" as any)
+  );
+  const uploadManualTranscription = addClient(useMutation(api.transcriptionUpload.uploadManualTranscription));
+  const updateTranscriptionStatus = addClient(useMutation(api.videos.updateTranscriptionStatus));
+  const generateTranscriptionUploadUrl = addClient(useMutation(api.transcriptionUpload.generateUploadUrl));
+  const videoForTranscription = useQuery(
+    api.videos.get,
+    transcriptionVideoId && clientId ? ({ id: transcriptionVideoId, clientId } as any) : ("skip" as any)
+  );
+  const createTranscription = addClient(useMutation(api.transcriptions.create));
+  const updateTranscriptionPosition = addClient(useMutation(api.transcriptions.updatePosition));
+  const deleteTranscription = addClient(useMutation(api.transcriptions.remove));
 
 
   
   // Convex actions for AI
-  const generateContent = useAction(api.aiHackathon.generateContentSimple);
-  const generateThumbnail = useAction(api.thumbnail.generateThumbnail);
-  const refineContent = useAction(api.chat.refineContent);
-  const refineThumbnail = useAction(api.thumbnailRefine.refineThumbnail);
+  const generateContent = addClient(useAction(api.aiHackathon.generateContentSimple));
+  const generateThumbnail = addClient(useAction(api.thumbnail.generateThumbnail));
+  const refineContent = addClient(useAction(api.chat.refineContent));
+  const refineThumbnail = addClient(useAction(api.thumbnailRefine.refineThumbnail));
 
   // Handle content generation for an agent node
   const handleGenerate = useCallback(async (nodeId: string, thumbnailImages?: File[], additionalContext?: string) => {
@@ -1350,6 +1374,10 @@ function InnerCanvas({
   
   // Handle share functionality
   const handleShare = useCallback(async () => {
+    if (!isSignedIn) {
+      toast.info("Sign in to create a share link for your canvas.");
+      return;
+    }
     try {
       // Get current canvas state
       const canvasNodes = nodes.map((node: any) => {
@@ -1407,7 +1435,7 @@ function InnerCanvas({
       console.error("Failed to create share link:", error);
       toast.error("Failed to create share link");
     }
-  }, [createShareLink, projectId, nodes, edges]);
+  }, [isSignedIn, createShareLink, projectId, nodes, edges]);
   
   // Handle node deletion
   const onNodesDelete = useCallback(

@@ -28,6 +28,7 @@ import type * as transcription from "../transcription.js";
 import type * as transcriptionUpload from "../transcriptionUpload.js";
 import type * as transcriptions from "../transcriptions.js";
 import type * as users from "../users.js";
+import type * as utils from "../utils.js";
 import type * as videoJobs from "../videoJobs.js";
 import type * as videos from "../videos.js";
 
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   transcriptionUpload: typeof transcriptionUpload;
   transcriptions: typeof transcriptions;
   users: typeof users;
+  utils: typeof utils;
   videoJobs: typeof videoJobs;
   videos: typeof videos;
 }>;

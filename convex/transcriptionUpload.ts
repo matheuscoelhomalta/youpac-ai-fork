@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 
 export const uploadManualTranscription = mutation({
   args: {
     videoId: v.id("videos"),
+    ...clientIdArg,
     transcription: v.string(),
     transcriptionSegments: v.optional(v.array(v.object({
       start: v.number(),
@@ -14,9 +16,8 @@ export const uploadManualTranscription = mutation({
     format: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // Verify ownership
     const video = await ctx.db.get(args.videoId);
@@ -54,11 +55,10 @@ export const uploadManualTranscription = mutation({
 });
 
 export const generateUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    
+  args: { ...clientIdArg },
+  handler: async (ctx, args) => {
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
     return await ctx.storage.generateUploadUrl();
   },
 });

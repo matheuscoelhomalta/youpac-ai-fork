@@ -4,12 +4,17 @@ import { api } from "convex/_generated/api";
 import type { Id } from "convex/_generated/dataModel";
 import { ClientOnly } from "~/components/ClientOnly";
 import ClientCanvas from "~/components/canvas/ClientCanvas";
+import { useClientId } from "~/hooks/useClientId";
 
 export default function ProjectCanvas() {
   const { projectId } = useParams();
-  const project = useQuery(api.projects.get, { 
-    id: projectId as Id<"projects"> 
-  });
+  const clientId = useClientId();
+  const project = useQuery(
+    api.projects.get,
+    clientId
+      ? ({ id: projectId as Id<"projects">, clientId } as any)
+      : ("skip" as any)
+  );
 
   if (!project && project !== undefined) {
     return (

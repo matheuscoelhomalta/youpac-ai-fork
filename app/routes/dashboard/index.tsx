@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "convex/_generated/api";
 import type { Id } from "convex/_generated/dataModel";
 import { useState, useEffect } from "react";
+import { useClientId } from "~/hooks/useClientId";
 import { Plus, Video, Calendar, Archive, MoreVertical, Settings, User, ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
@@ -35,11 +36,22 @@ import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
 export default function Page() {
-  const projects = useQuery(api.projects.list, { includeArchived: false });
+  const clientId = useClientId();
+  const projects = useQuery(
+    api.projects.list,
+    clientId ? ({ includeArchived: false, clientId } as any) : ("skip" as any)
+  );
   const profile = useQuery(api.profiles.get);
-  const createProject = useMutation(api.projects.create);
-  const archiveProject = useMutation(api.projects.update);
-  const deleteProject = useMutation(api.projects.remove);
+  const createProjectRaw = useMutation(api.projects.create);
+  const archiveProjectRaw = useMutation(api.projects.update);
+  const deleteProjectRaw = useMutation(api.projects.remove);
+
+  const addClient = (fn: any) => (args?: any) =>
+    fn(args ? { ...args, clientId } : { clientId });
+
+  const createProject = addClient(createProjectRaw);
+  const archiveProject = addClient(archiveProjectRaw);
+  const deleteProject = addClient(deleteProjectRaw);
   
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [showProfileDialog, setShowProfileDialog] = useState(false);
@@ -50,8 +62,9 @@ export default function Page() {
 
   // Check if profile is incomplete on first visit
   useEffect(() => {
-    if (profile !== undefined) {
-      const isIncomplete = !profile || !profile.channelName || !profile.contentType || !profile.niche;
+    // Only prompt signed-in users (profile !== null)
+    if (profile) {
+      const isIncomplete = !profile.channelName || !profile.contentType || !profile.niche;
       if (isIncomplete && !localStorage.getItem('profileDialogDismissed')) {
         setShowProfileDialog(true);
       }
@@ -64,6 +77,10 @@ export default function Page() {
   };
 
   const handleCreateProject = async () => {
+    if (!clientId) {
+      toast.info("Please wait a moment and try again...");
+      return;
+    }
     if (!newProject.title.trim()) {
       toast.error("Project title is required");
       return;
@@ -82,7 +99,14 @@ export default function Page() {
       // Navigate to the new project canvas
       window.location.href = `/dashboard/project/${projectId}`;
     } catch (error) {
-      toast.error("Failed to create project");
+      const message =
+        (error as any)?.message || (typeof error === "string" ? error : "");
+      if (typeof message === "string" && /unauthorized|auth/i.test(message)) {
+        toast.error("Authentication required. Please sign in again.");
+        setTimeout(() => (window.location.href = "/sign-in"), 800);
+      } else {
+        toast.error("Failed to create project");
+      }
     }
   };
 
@@ -114,7 +138,8 @@ export default function Page() {
   return (
     <div className="space-y-6 p-6">
       {/* Profile Completion Dialog */}
-      <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
+      {/* Make profile prompt non-blocking when creating a project */}
+      <Dialog open={showProfileDialog && !isCreateOpen} onOpenChange={setShowProfileDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-3 mb-2">
@@ -190,7 +215,7 @@ export default function Page() {
           
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button type="button" onClick={() => setIsCreateOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
                 New Project
               </Button>
@@ -227,10 +252,10 @@ export default function Page() {
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleCreateProject}>Create Project</Button>
+              <Button type="button" onClick={handleCreateProject}>Create Project</Button>
             </DialogFooter>
           </DialogContent>
           </Dialog>
@@ -259,7 +284,7 @@ export default function Page() {
             <p className="text-muted-foreground text-center mb-4">
               Create your first project to start generating YouTube content
             </p>
-            <Button onClick={() => setIsCreateOpen(true)}>
+            <Button type="button" onClick={() => setIsCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Create First Project
             </Button>

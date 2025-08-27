@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { clientIdArg, getUserId } from "./utils";
 
 export const saveState = mutation({
   args: {
     projectId: v.id("projects"),
+    ...clientIdArg,
     nodes: v.array(
       v.object({
         id: v.string(),
@@ -31,9 +33,8 @@ export const saveState = mutation({
     }),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // Verify project ownership
     const project = await ctx.db.get(args.projectId);
@@ -75,11 +76,10 @@ export const saveState = mutation({
 });
 
 export const getState = query({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), ...clientIdArg },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return null;
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) return null;
 
     // Verify project ownership
     const project = await ctx.db.get(args.projectId);
@@ -95,11 +95,10 @@ export const getState = query({
 });
 
 export const clearState = mutation({
-  args: { projectId: v.id("projects") },
+  args: { projectId: v.id("projects"), ...clientIdArg },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
-    const userId = identity.subject;
+    const userId = await getUserId(ctx, args.clientId);
+    if (!userId) throw new Error("Unauthorized");
 
     // Verify project ownership
     const project = await ctx.db.get(args.projectId);
